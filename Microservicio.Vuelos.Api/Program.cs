@@ -1,6 +1,8 @@
 using Microservicio.Vuelos.Api.Extensions;
+using Microservicio.Vuelos.Api.GrpcServices;
 using Microservicio.Vuelos.Api.Middleware;
-
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Grpc.AspNetCore.Web;
 /// <summary>
 /// CAMBIOS MICROSERVICIO:
 ///   - Eliminado: using Microservicio.Vuelos.Api.Security
@@ -13,12 +15,23 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ConfigureEndpointDefaults(listenOptions =>
+    {
+        listenOptions.Protocols = HttpProtocols.Http1AndHttp2;
+    });
+});
+
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
-// Controllers
+// Controllers + gRPC
+// Controllers + gRPC
 builder.Services.AddControllers();
+builder.Services.AddGrpc();
+//builder.Services.AddGrpcWeb(); // ← agregar
 
 // Versioning
 builder.Services.AddApiVersioningDocumentation();
@@ -64,7 +77,10 @@ app.UseAuthorization();
 // Global exception handling
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// Controllers
+// Controllers + gRPC (HTTP/2 requiere perfil Kestrel https)
+// Controllers + gRPC
 app.MapControllers();
+app.UseGrpcWeb(); // ← agregar ANTES de MapGrpcService
+app.MapGrpcService<VuelosGrpcService>().EnableGrpcWeb(); // ← agregar EnableGrpcWeb
 
 app.Run();
